@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SaySpend — Say it. Spend it. See it.</title>
+<meta name="description" content="SaySpend is an AI expense tracker. Type one plain sentence and the AI turns it into a logged expense, a chart and a spending insight.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">💬</span>
+      <div>
+        <h1>SaySpend</h1>
+        <p class="tagline">Say it. Spend it. See it.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-restore" class="btn btn-ghost" type="button">Restore demo data</button>
+      <button id="btn-clear" class="btn btn-ghost" type="button">Clear demo data</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Add expense -->
+  <section class="card add-card" aria-labelledby="add-title">
+    <h2 id="add-title">Log an expense in one sentence</h2>
+    <p class="muted">No forms, no categories to pick. Just say what you spent, like you would tell a friend.</p>
+    <div class="input-row">
+      <input id="expense-input" type="text" placeholder='Try: "Taxi 38" or "Lunch at McDonald&rsquo;s 12.50" or "Netflix 15.99"'
+             autocomplete="off" aria-label="Expense in one sentence">
+      <button id="btn-mic" class="btn btn-icon" type="button" title="Speak your expense" aria-label="Speak your expense">🎙️</button>
+      <button id="btn-parse" class="btn btn-primary" type="button">Parse &amp; add</button>
+    </div>
+    <div class="chips" aria-label="Examples">
+      <span class="chips-label">Try:</span>
+      <button type="button" class="chip" data-example="Taxi 38">Taxi 38</button>
+      <button type="button" class="chip" data-example="Coffee at Starbucks 4.50">Coffee at Starbucks 4.50</button>
+      <button type="button" class="chip" data-example="Groceries at Walmart 56.20">Groceries at Walmart 56.20</button>
+      <button type="button" class="chip" data-example="Netflix subscription 15.99">Netflix 15.99</button>
+      <button type="button" class="chip" data-example="Dinner with friends 32">Dinner with friends 32</button>
+    </div>
+    <p id="parse-status" class="status" role="status"></p>
+
+    <div id="parse-result" class="parse-result hidden" aria-live="polite">
+      <div class="parse-head">
+        <h3>AI understood this as:</h3>
+        <span id="parse-source" class="badge">AI parsed</span>
+      </div>
+      <div class="parse-fields">
+        <label>Amount
+          <input id="f-amount" type="number" min="0" step="0.01" inputmode="decimal">
+        </label>
+        <label>Currency
+          <select id="f-currency">
+            <option value="USD">USD ($)</option>
+            <option value="CNY">CNY (¥)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+            <option value="JPY">JPY (¥)</option>
+          </select>
+        </label>
+        <label>Category
+          <select id="f-category"></select>
+        </label>
+        <label>Merchant / note
+          <input id="f-merchant" type="text" placeholder="e.g. Taxi">
+        </label>
+        <label>Date
+          <input id="f-date" type="date">
+        </label>
+      </div>
+      <div class="parse-actions">
+        <button id="btn-confirm" class="btn btn-primary" type="button">✓ Add to ledger</button>
+        <button id="btn-discard" class="btn btn-ghost" type="button">Discard</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="stats" aria-label="Summary">
+    <div class="stat card">
+      <span class="stat-label">Spent this month</span>
+      <span class="stat-value" id="stat-month">$0.00</span>
+      <span class="stat-sub" id="stat-month-sub">December 2026</span>
+    </div>
+    <div class="stat card">
+      <span class="stat-label">Spent last 7 days</span>
+      <span class="stat-value" id="stat-week">$0.00</span>
+      <span class="stat-sub" id="stat-week-sub">vs previous 7 days</span>
+    </div>
+    <div class="stat card">
+      <span class="stat-label">Top category</span>
+      <span class="stat-value" id="stat-top">—</span>
+      <span class="stat-sub" id="stat-top-sub">of all spending</span>
+    </div>
+    <div class="stat card">
+      <span class="stat-label">Expenses logged</span>
+      <span class="stat-value" id="stat-count">0</span>
+      <span class="stat-sub" id="stat-count-sub">in your ledger</span>
+    </div>
+  </section>
+
+  <!-- Charts -->
+  <section class="charts">
+    <div class="card chart-card">
+      <h2>Where the money goes</h2>
+      <p class="muted">Share of spending by category, this month.</p>
+      <div class="donut-wrap">
+        <canvas id="donut" width="280" height="280" aria-label="Category breakdown chart"></canvas>
+        <div id="donut-legend" class="legend"></div>
+      </div>
+    </div>
+    <div class="card chart-card">
+      <h2>Daily spending — last 14 days</h2>
+      <p class="muted">How much you spent each day.</p>
+      <canvas id="bars" width="560" height="280" aria-label="Daily spending bar chart"></canvas>
+    </div>
+  </section>
+
+  <!-- Insights -->
+  <section class="card insights" aria-labelledby="insights-title">
+    <div class="insights-head">
+      <div>
+        <h2 id="insights-title">✨ AI spending insights</h2>
+        <p class="muted">Generated from your ledger — refreshed whenever your spending changes.</p>
+      </div>
+      <button id="btn-insights" class="btn btn-ghost" type="button">↻ Refresh insights</button>
+    </div>
+    <ul id="insights-list" class="insights-list">
+      <li class="muted">Loading insights…</li>
+    </ul>
+    <p id="insights-source" class="source-note"></p>
+  </section>
+
+  <!-- Ledger -->
+  <section class="card ledger" aria-labelledby="ledger-title">
+    <div class="ledger-head">
+      <h2 id="ledger-title">Ledger</h2>
+      <label class="filter">Filter
+        <select id="filter-category">
+          <option value="All">All categories</option>
+        </select>
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>What</th><th>Category</th><th class="num">Amount</th><th></th></tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+      <p id="ledger-empty" class="muted hidden">No expenses yet — add your first one above.</p>
+    </div>
+    <p class="source-note">Your data never leaves this browser. It is stored only in localStorage on your device.</p>
+  </section>
+
+  <footer class="footer">
+    <p>SaySpend — built for SLAY HACKS 2026. AI parsing by Pollinations, with an offline parser as a fallback.</p>
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
