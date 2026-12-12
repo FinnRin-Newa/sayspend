@@ -20,12 +20,12 @@ var CATEGORY_COLORS = {
 };
 
 var CATEGORY_KEYWORDS = {
-  Food: ['lunch', 'dinner', 'breakfast', 'brunch', 'coffee', 'pizza', 'burger', 'sushi', 'restaurant', 'cafe', 'starbucks', 'mcdonald', 'subway', 'kfc', 'food', 'meal', 'snack', 'bubble tea', 'boba', 'bakery'],
-  Transport: ['taxi', 'uber', 'lyft', 'bus', 'metro', 'subway fare', 'train', 'flight', 'gas', 'petrol', 'parking', 'toll', 'car', 'bike', 'ride'],
-  Shopping: ['groceries', 'walmart', 'amazon', 'clothes', 'shirt', 'shoes', 'books', 'book', 'grocery', 'supermarket', 'shopping', 'target', 'ikea', 'phone', 'headphones'],
-  Entertainment: ['netflix', 'spotify', 'movie', 'cinema', 'concert', 'game', 'steam', 'youtube', 'disney', 'ticket', 'show', 'bar', 'club'],
-  Bills: ['rent', 'electricity', 'electric', 'water', 'internet', 'phone bill', 'bill', 'insurance', 'subscription', 'utility'],
-  Health: ['gym', 'pharmacy', 'doctor', 'dentist', 'medicine', 'vitamins', 'yoga', 'fitness', 'hospital']
+  Food: ['lunch', 'dinner', 'breakfast', 'brunch', 'coffee', 'pizza', 'burger', 'sushi', 'restaurant', 'cafe', 'starbucks', 'mcdonald', 'subway', 'kfc', 'food', 'meal', 'snack', 'bubble tea', 'boba', 'bakery', '咖啡', '午饭', '晚饭', '早饭', '午餐', '晚餐', '早餐', '奶茶', '面包', '吃饭', '火锅', '外卖'],
+  Transport: ['taxi', 'uber', 'lyft', 'bus', 'metro', 'subway fare', 'train', 'flight', 'gas', 'petrol', 'parking', 'toll', 'car', 'bike', 'ride', '打车', '出租车', '地铁', '公交', '高铁', '机票', '火车', '停车', '加油', '滴滴'],
+  Shopping: ['groceries', 'walmart', 'amazon', 'clothes', 'shirt', 'shoes', 'books', 'book', 'grocery', 'supermarket', 'shopping', 'target', 'ikea', 'phone', 'headphones', '买菜', '超市', '购物', '衣服', '鞋子', '书店', '沃尔玛', '淘宝', '京东'],
+  Entertainment: ['netflix', 'spotify', 'movie', 'cinema', 'concert', 'game', 'steam', 'youtube', 'disney', 'ticket', 'show', 'bar', 'club', '电影', '演唱会', '门票', '唱歌', '酒吧'],
+  Bills: ['rent', 'electricity', 'electric', 'water', 'internet', 'phone bill', 'bill', 'insurance', 'subscription', 'utility', '房租', '电费', '水费', '网费', '话费', '账单', '保险', '物业'],
+  Health: ['gym', 'pharmacy', 'doctor', 'dentist', 'medicine', 'vitamins', 'yoga', 'fitness', 'hospital', '健身', '药店', '医院', '看病', '牙医', '体检']
 };
 
 var CURRENCY_SYMBOLS = { USD: '$', CNY: '¥', EUR: '€', GBP: '£', JPY: '¥' };
@@ -122,7 +122,8 @@ function detectCategory(text) {
 function detectDate(text) {
   var m = text.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (m) return m[1] + '-' + m[2] + '-' + m[3];
-  if (/\byesterday\b/i.test(text)) return daysAgo(1);
+  if (/\byesterday\b/i.test(text) || /昨天|昨日/.test(text)) return daysAgo(1);
+  if (/前天/.test(text)) return daysAgo(2);
   return todayStr();
 }
 
@@ -132,14 +133,14 @@ function titleCase(s) {
 
 function parseLocally(text) {
   var currency = detectCurrency(text);
-  var numbers = text.match(/\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g) || [];
+  var numbers = text.match(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g) || [];
   var amount = numbers.length ? parseFloat(numbers[numbers.length - 1].replace(/,/g, '')) : null;
   var category = detectCategory(text);
   var cleaned = text;
   if (amount !== null) {
-    cleaned = cleaned.replace(/\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g, '');
+    cleaned = cleaned.replace(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/g, '');
   }
-  cleaned = cleaned.replace(/[$€£¥]/g, '').replace(/\b(USD|CNY|RMB|EUR|GBP|JPY|dollars?|bucks?|yuan|元|块)\b/gi, '');
+  cleaned = cleaned.replace(/[$€£¥]/g, '').replace(/\b(USD|CNY|RMB|EUR|GBP|JPY|dollars?|bucks?|yuan)\b/gi, '').replace(/[元块角分]/g, '').replace(/花了|买了|吃了|喝了|付了|给了/g, '');
   var merchant = '';
   var atMatch = cleaned.match(/\bat\s+(.+)$/i);
   if (atMatch) {
@@ -147,7 +148,12 @@ function parseLocally(text) {
   } else {
     merchant = cleaned;
   }
-  merchant = merchant.replace(/^(bought|paid|paid for|spent|spent on|for|on|at|to|my|the|a|an)\s+/i, '').replace(/\s+(today|yesterday)$/i, '').trim();
+  merchant = merchant.replace(/\b(today|yesterday)\b/gi, '').replace(/今天|昨天|昨日|前天/g, '').trim();
+  var prevMerchant;
+  do {
+    prevMerchant = merchant;
+    merchant = merchant.replace(/^(bought|paid|spent|for|on|at|to|my|the|a|an)\s+/i, '').trim();
+  } while (merchant !== prevMerchant);
   merchant = merchant.replace(/\s+/g, ' ');
   if (!merchant) merchant = category;
   return {
@@ -249,9 +255,12 @@ function byCategory(list) {
 function computeStats(list) {
   var now = new Date();
   var monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-  var monthList = list.filter(function (e) { return e.date.indexOf(monthKey) === 0; });
-  var weekList = inRange(list, daysAgo(6), todayStr());
-  var prevWeekList = inRange(list, daysAgo(13), daysAgo(7));
+  var monthAll = list.filter(function (e) { return e.date.indexOf(monthKey) === 0; });
+  var currency = dominantCurrency(monthAll.length ? monthAll : list);
+  // Totals are per-currency: never add ¥ into a $ total (no FX conversion).
+  var monthList = monthAll.filter(function (e) { return e.currency === currency; });
+  var weekList = inRange(list, daysAgo(6), todayStr()).filter(function (e) { return e.currency === currency; });
+  var prevWeekList = inRange(list, daysAgo(13), daysAgo(7)).filter(function (e) { return e.currency === currency; });
   var cat = byCategory(monthList);
   var topCat = '—', topAmt = 0;
   CATEGORIES.forEach(function (c) { if (cat[c] > topAmt) { topAmt = cat[c]; topCat = c; } });
@@ -259,7 +268,7 @@ function computeStats(list) {
   var topShare = monthTotal > 0 ? Math.round(topAmt / monthTotal * 100) : 0;
   return {
     monthTotal: monthTotal,
-    monthCurrency: dominantCurrency(monthList),
+    monthCurrency: currency,
     monthKey: monthKey,
     weekTotal: sum(weekList),
     prevWeekTotal: sum(prevWeekList),
@@ -440,10 +449,11 @@ function drawBars(canvas, days) {
 /* ---------------- Rendering ---------------- */
 
 function last14Days(list) {
+  var currency = dominantCurrency(list);
   var out = [];
   for (var i = 13; i >= 0; i--) {
     var d = daysAgo(i);
-    var total = sum(list.filter(function (e) { return e.date === d; }));
+    var total = sum(list.filter(function (e) { return e.date === d && e.currency === currency; }));
     out.push({ date: d, label: d.slice(5), total: Math.round(total * 100) / 100 });
   }
   return out;
